@@ -20,7 +20,7 @@ async function getFileLink(fileLink: string) {
 }
 
 
-export async function getFileProtectionType(fileShareLink: string) {
+async function getFileProtectionType(fileShareLink: string) {
   const result = await db
     .select({
       file_protection_type: file.file_protection_type
@@ -73,7 +73,7 @@ export default async function SharedPage({ params }: Readonly<{
       },
     });
 
-    if (isEmailAuthorized?.authorized_emails?.includes(userEmail!)) {
+    if (isEmailAuthorized?.authorized_emails?.map((e) => e.toLowerCase()).includes(userEmail!.toLowerCase())) {
       redirect(`/f/${fileLink}/download`);
     } else {
       return notFound();

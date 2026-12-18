@@ -28,11 +28,3 @@ export interface AdvancedSettingsState {
   protection: 'no-protection' | 'email-based' | 'otp-access';
   recipientEmails: string;
 }
-
-export interface UploadThingResponse {
-  name: string;
-  size: number;
-  key: string;
-  url: string;
-  serverData: Record<string, unknown> | null;
-}[];

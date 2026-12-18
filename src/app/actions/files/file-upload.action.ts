@@ -1,6 +1,8 @@
 "use server";
 import db from "@/common/lib/db";
-import { UploadThingResponse } from "@/common/types/components-types";
+import { currentSize, finalizeUpload, fileUrl, isValidKey, partPath, readMeta } from "@/common/lib/storage";
+import { hashFilePassword } from "@/common/utils/share-access";
+import { uploadRequiresLogin } from "@/common/utils/upload-policy";
 import { devLogger } from "@/common/utils/dev-logger";
 import { AdvancedSettingsInput, advancedSettingsSchema } from "@/common/validations/file-upload.schema";
 import { file, FileLinkType, FileExpirationType, FileProtectionType, file_share_link } from "@/drizzle/schema";
@@ -27,12 +29,30 @@ export default async function fileUploadAction(
   formData: FormData
 ): Promise<ActionResult> {
   try {
-    const uploadedFiles = JSON.parse(formData.get("uploadedFiles") as string) as UploadThingResponse;
-    if (!uploadedFiles || !Array.isArray(uploadedFiles) || uploadedFiles.length === 0) {
+    const session = await checkAuth();
+    const userId = session?.user?.id;
+    if (uploadRequiresLogin() && !session) {
+      return { status: "error", formErrors: ["Please sign in to upload files."] };
+    }
+
+    // The client only sends the keys of its finished uploads; name and size come from the server.
+    const uploadedKeys = JSON.parse(formData.get("uploadedFiles") as string) as { key: string }[];
+    if (!uploadedKeys || !Array.isArray(uploadedKeys) || uploadedKeys.length === 0) {
       return {
         status: "error",
         formErrors: ["No files were uploaded"]
       };
+    }
+
+    const uploadedFiles: { key: string; name: string; size: number }[] = [];
+    for (const item of uploadedKeys) {
+      const key = String(item?.key ?? "");
+      const meta = isValidKey(key) ? await readMeta(key) : null;
+      const have = meta ? await currentSize(partPath(key)) : null;
+      if (!meta || meta.owner !== (userId ?? null) || have !== meta.size) {
+        return { status: "error", formErrors: ["An upload is incomplete. Please try again."] };
+      }
+      uploadedFiles.push({ key, name: meta.name, size: meta.size });
     }
 
     const totalSize = uploadedFiles.reduce((sum, file) => sum + file.size, 0);
@@ -88,19 +108,21 @@ export default async function fileUploadAction(
       };
     }
 
-    const session = await checkAuth();
-    const userId = session?.user?.id;
-
-
     let authorizedEmails: string[] = [];
-    if (
-      !session
-      && advancedSettings.fileProtection.fileProtectionType === 'email'
-      || advancedSettings.fileProtection.fileProtectionType === 'otp'
-    ) {
-      const userEmail = session?.user?.email;
-      authorizedEmails = [...advancedSettings.fileProtection.providedEmails!, userEmail!];
+    const protectionType = advancedSettings.fileProtection.fileProtectionType;
+    if (protectionType === 'email' || protectionType === 'otp') {
+      // The uploader is always allowed in addition to the emails they listed.
+      authorizedEmails = [...(advancedSettings.fileProtection.providedEmails ?? []), session?.user?.email]
+        .filter((e): e is string => !!e)
+        .map((e) => e.trim().toLowerCase());
     }
+    if (protectionType === 'email' && authorizedEmails.length === 0) {
+      return { status: "error", formErrors: ["Add at least one authorized email."] };
+    }
+
+    const passwordHash = protectionType === 'password' && advancedSettings.fileProtection.password
+      ? hashFilePassword(advancedSettings.fileProtection.password)
+      : null;
 
 
     const [newFileShareLink] = await db
@@ -113,10 +135,11 @@ export default async function fileUploadAction(
       .returning();
 
     for (const uploadedFile of uploadedFiles) {
+      await finalizeUpload(uploadedFile.key);
       await db.insert(file).values({
         name: uploadedFile.name,
         size: uploadedFile.size.toString(),
-        uploadThingUrl: uploadedFile.url,
+        uploadThingUrl: fileUrl(uploadedFile.key),
         uploadThingKey: uploadedFile.key,
         file_link_type: advancedSettings.generateLink.linkType as FileLinkType,
         file_link: fileLink.toLowerCase(),
@@ -127,9 +150,7 @@ export default async function fileUploadAction(
           advancedSettings.fileProtection.fileProtectionType === 'otp'
           ? authorizedEmails
           : null,
-        password_hash: advancedSettings.fileProtection.fileProtectionType === 'password'
-          ? advancedSettings.fileProtection.password
-          : null,
+        password_hash: passwordHash,
         user_id: userId || null,
         file_share_link_id: newFileShareLink.id,
         created_at: new Date(),

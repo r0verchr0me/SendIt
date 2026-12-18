@@ -100,6 +100,7 @@ export default function LoginForm() {
             <p className="text-muted-text text-sm">Welcome back! Sign in to continue</p>
           </div>
 
+          {process.env.NEXT_PUBLIC_SOCIAL_LOGIN === 'true' && (
           <div className='flex items-center gap-4 w-full border-b border-border border-dashed pb-6 mb-2'>
             <button
               type="button"
@@ -121,6 +122,7 @@ export default function LoginForm() {
               <span>GitHub</span>
             </button>
           </div>
+          )}
 
           <div className="w-full space-y-4">
             <div className="flex flex-col gap-1">

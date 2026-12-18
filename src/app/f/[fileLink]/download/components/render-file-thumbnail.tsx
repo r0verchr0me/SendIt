@@ -5,7 +5,6 @@ import { getFileIcon } from "@/common/utils/file-utils";
 interface RenderFileProps {
   file: {
     name: string;
-    uploadThingUrl: string;
   };
   fileType: string;
   fileUrl: string;
@@ -18,7 +17,7 @@ export default function RenderFileThumbnail({ file, fileType, fileUrl }: RenderF
     return (
       <div className="w-8 h-8 rounded overflow-hidden flex-shrink-0 border border-border">
         <Image
-          src={fileUrl}
+          src={`${fileUrl}?inline=1`}
           alt={file.name}
           width={32}
           height={32}
@@ -32,10 +31,11 @@ export default function RenderFileThumbnail({ file, fileType, fileUrl }: RenderF
     return (
       <div className="w-8 h-8 rounded overflow-hidden flex-shrink-0 border border-border relative">
         <video
-          src={fileUrl}
+          src={`${fileUrl}?inline=1`}
           className="object-cover w-full h-full"
           muted
           playsInline
+          preload="metadata"
         />
         <div className="absolute inset-0 flex items-center justify-center bg-black/20">
           <Icons.Video className="size-3 text-white" />

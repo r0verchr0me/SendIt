@@ -2,12 +2,10 @@ import type { NextConfig } from "next";
 
 
 const nextConfig: NextConfig = {
+  // Self-hosted: files and avatars are served by the app itself; protected
+  // files need the visitor's cookies, so images are not proxied by the optimizer.
   images: {
-    remotePatterns: [
-      { protocol: 'https', hostname: '0tkok2jwuf.ufs.sh', port: "" },
-      { protocol: 'https', hostname: 'avatars.githubusercontent.com', port: "" },
-      { protocol: 'https', hostname: 'lh3.googleusercontent.com', port: "" },
-    ],
+    unoptimized: true,
   },
 };
 

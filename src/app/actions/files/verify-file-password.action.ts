@@ -7,6 +7,8 @@ import { file, file_access_token } from "@/drizzle/schema";
 import { eq } from "drizzle-orm";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { redirect } from "next/navigation";
+import { verifyFilePassword } from "@/common/utils/share-access";
+import { isFileLinkExpired } from "@/common/utils/is-filelink-expired";
 
 
 type VerifyFilePasswordResult = {
@@ -58,6 +60,14 @@ export default async function verifyFilePasswordAction(
     }
 
 
+    if (await isFileLinkExpired(fileLink).catch(() => true)) {
+      return {
+        status: "error",
+        formErrors: ["This file link has expired or is no longer valid."],
+      };
+    }
+
+
     if (fileData.file_protection_type !== "password") {
       return {
         status: "error",
@@ -74,7 +84,7 @@ export default async function verifyFilePasswordAction(
     }
 
 
-    const isPasswordValid = password === fileData.password_hash;
+    const isPasswordValid = verifyFilePassword(password, fileData.password_hash);
     if (!isPasswordValid) {
       return {
         status: "error",

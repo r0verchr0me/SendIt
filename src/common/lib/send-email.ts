@@ -1,12 +1,9 @@
 import { ReactElement } from "react";
 import type { ApiResponse } from "@/common/types/api";
-import sendgrid from "@sendgrid/mail";
 import { render } from "@react-email/components";
 import { devLogger } from "../utils/dev-logger";
 
-
-sendgrid.setApiKey(process.env.SENDGRID_API_KEY!);
-
+// Self-hosted: email is sent through the Resend HTTP API (was SendGrid).
 export async function sendEmail({
   to,
   subject,
@@ -21,21 +18,27 @@ export async function sendEmail({
   try {
     const emailHtml = await render(reactTemplate);
 
-    const options = {
-      from,
-      to,
-      subject,
-      html: emailHtml,
-    }
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ from, to: [to], subject, html: emailHtml }),
+    });
 
-    const response = await sendgrid.send(options);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(`Resend ${res.status}: ${data?.message ?? res.statusText}`);
+    }
 
     return {
       success: true,
       message: "Email sent successfully!",
-      data: response,
+      data,
     };
   } catch (error) {
+    console.error("Email sending failed:", error instanceof Error ? error.message : error);
     devLogger.error("Email sending failed:", error);
     return {
       success: false,

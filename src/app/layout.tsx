@@ -2,9 +2,6 @@ import type { Metadata } from "next";
 import { Spline_Sans_Mono } from "next/font/google";
 import { ThemeProvider } from "@/common/providers/theme-provider";
 import cn from "@/common/utils/cn";
-import { NextSSRPlugin } from "@uploadthing/react/next-ssr-plugin";
-import { extractRouterConfig } from "uploadthing/server";
-import { ourFileRouter } from "@/app/api/uploadthing/core";
 import Footer from "@/common/components/footer";
 import Header from "@/common/components/header";
 import { Toaster } from "react-hot-toast";
@@ -100,9 +97,6 @@ export default function RootLayout({
           "antialiased bg-primary text-primary-text font-splineSansMono flex flex-col items-center min-h-screen overflow-x-hidden"
         )}
       >
-        <NextSSRPlugin
-          routerConfig={extractRouterConfig(ourFileRouter)}
-        />
         <ThemeProvider
           attribute="class"
           defaultTheme="light"

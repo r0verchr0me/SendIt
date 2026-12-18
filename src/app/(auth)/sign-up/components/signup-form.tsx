@@ -102,6 +102,7 @@ export default function SignUpForm() {
             <p className="text-muted-text text-sm">Welcome! Create an account to get started</p>
           </div>
 
+          {process.env.NEXT_PUBLIC_SOCIAL_LOGIN === 'true' && (
           <div className='flex items-center gap-4 w-full border-b border-border border-dashed pb-6 mb-2'>
             <button
               className='flex items-center justify-center gap-2 w-full button'
@@ -123,6 +124,7 @@ export default function SignUpForm() {
               <span>GitHub</span>
             </button>
           </div>
+          )}
 
           <div className="w-full space-y-4">
             <div className="flex flex-col gap-1">

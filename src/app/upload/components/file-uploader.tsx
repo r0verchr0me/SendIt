@@ -16,7 +16,7 @@ import AdvancedSettings from "./advanced-settings";
 import cn from "@/common/utils/cn";
 import { AdvancedSettingsInput, advancedSettingsSchema } from "@/common/validations/file-upload.schema";
 import { devLogger } from "@/common/utils/dev-logger";
-import { useUploadThing } from "@/common/utils/uploadthing";
+import { uploadFilesLocally } from "@/common/utils/local-upload";
 import Loader from "@/common/components/loader/loader";
 
 const MAX_ALLOWED_FILES_SIZE = Number(process.env.NEXT_PUBLIC_MAX_FILE_SIZE_MB!) * 1024 * 1024;
@@ -55,15 +55,6 @@ export default function FileUploader() {
   const fileInputRef = useRef<HTMLInputElement>(null!);
 
 
-  const { startUpload, isUploading: isUTUploading } = useUploadThing("fileUploader", {
-    onClientUploadComplete: () => {
-      toast.success("uploaded successfully!");
-    },
-    onUploadError: () => {
-      toast.error("error occurred while uploading");
-    },
-  });
-
   useEffect(() => {
     if (lastResult?.status === 'error' && lastResult.formErrors) {
       lastResult.formErrors.forEach(error => {
@@ -72,11 +63,6 @@ export default function FileUploader() {
       setIsUploading(false);
     }
   }, [lastResult]);
-
-
-  useEffect(() => {
-    setIsUploading(isUTUploading);
-  }, [isUTUploading]);
 
 
   const handleFilesAdded = (selectedFiles: FileList | null) => {
@@ -190,7 +176,7 @@ export default function FileUploader() {
         return;
       }
 
-      const uploadResult = await startUpload(files);
+      const uploadResult = await uploadFilesLocally(files);
 
       const submitFormData = new FormData();
       submitFormData.append("uploadedFiles", JSON.stringify(uploadResult));
@@ -200,7 +186,6 @@ export default function FileUploader() {
         action(submitFormData);
       });
 
-      toast.success('Upload completed successfully!');
       setFiles([]);
       setFileAdvancedSettings({
         linkType: uploadFileConfig.linkType.NORMAL,
@@ -214,7 +199,7 @@ export default function FileUploader() {
 
     } catch (error) {
       devLogger.error('Form submission error:', error);
-      toast.error('Upload failed. Please try again.');
+      toast.error(error instanceof Error ? error.message : 'Upload failed. Please try again.');
     } finally {
       setIsUploading(false);
     }

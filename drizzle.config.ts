@@ -6,7 +6,7 @@ export default defineConfig({
   out: './src/drizzle/migrations',
   dialect: 'postgresql',
   dbCredentials: {
-    url: process.env.NEONDB_URL as string,
+    url: (process.env.DATABASE_URL || process.env.NEONDB_URL) as string,
   },
   verbose: true,
   strict: true,

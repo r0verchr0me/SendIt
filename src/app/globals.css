@@ -1,7 +1,4 @@
 @import "tailwindcss";
-@import "uploadthing/tw/v4";
-@import "@uploadthing/react/styles.css";
-@source "../../node_modules/@uploadthing/dist";
 
 
 /* CSS Variables */

@@ -1,7 +1,7 @@
 "use server";
-import { and, eq, lte, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import db from "@/common/lib/db";
-import { file, file_access_token, file_download_tracking, file_share_link } from "@/drizzle/schema";
+import { file, file_download_tracking, file_share_link } from "@/drizzle/schema";
 import { notFound, redirect } from "next/navigation";
 import CopyLinkButton from "./components/copy-button";
 import { isFileLinkExpired } from "@/common/utils/is-filelink-expired";
@@ -10,10 +10,7 @@ import FilePreview from "./components/file-preview";
 import { getFileType } from "@/common/utils/file-utils";
 import cn from "@/common/utils/cn";
 import DownloadZipButton from "./components/download-zip-button";
-import { getFileProtectionType } from "../page";
-import uploadFileConfig from "@/common/config/upload-file-config";
-import { getFileAccessCookie } from "@/common/utils/cookie-utils";
-import toast from "react-hot-toast";
+import { canAccessShare } from "@/common/utils/share-access";
 import { headers } from 'next/headers';
 
 
@@ -68,28 +65,11 @@ export default async function DownloadFilePage({ params }: Readonly<{
   const shareableLink = `${process.env.NEXT_PUBLIC_SITE_URL}/files/share/${fileLink}`;
 
 
-  const fileProtectionType = await getFileProtectionType(fileLink);
-  if (fileProtectionType !== uploadFileConfig.fileProtectionType.PUBLIC) {
-    const fileAccessCookie = await getFileAccessCookie();
-
-    if (fileAccessCookie?.value) {
-      const fileAccessToken = await db.query.file_access_token.findFirst({
-        where: and(
-          eq(sql`lower(${file_access_token.token})`, fileAccessCookie.value.toLowerCase()),
-          lte(file_access_token.expires_at, new Date())
-        ),
-        columns: { token: true },
-      });
-
-      if (!fileAccessToken) {
-        devLogger.info("File access token not found or expired, redirecting to file link page");
-        toast.error("Your access has expired. Please verify again.");
-        redirect(`/f/${fileLink}`);
-      }
-    } else {
-      devLogger.info("File access cookie not found, redirecting to file link page");
-      notFound();
-    }
+  const first = files[0];
+  const allowed = await canAccessShare(shareLinkRecord.id, first.file_protection_type, first.authorized_emails);
+  if (!allowed) {
+    devLogger.info("No valid access for this protected link, redirecting to the link page");
+    redirect(`/f/${fileLink}`);
   }
 
 
@@ -124,12 +104,11 @@ export default async function DownloadFilePage({ params }: Readonly<{
       <h1 className="text-4xl font-extrabold italic mb-2">Download File(s)</h1>
 
       <p className="text-sm text-muted-text/40 font-black max-w-2xl block mt-2 mb-8">
-        For very large files, it might take a few extra minutes for the file to be fully accessible on our servers.
-        If your download doesn&apos;t start immediately or fails, please try again in a few moments.
+        Each download counts towards the link&apos;s download limit, if it has one.
       </p>
 
 
-      {files.length > 1 && (<DownloadZipButton files={files} />)}
+      {files.length > 1 && (<DownloadZipButton fileLink={fileLink.toLowerCase()} count={files.length} />)}
 
 
       <h1 className="text-xl font-extrabold italic mr-auto">Download File(s) Separately</h1>

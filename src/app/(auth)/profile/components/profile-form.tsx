@@ -4,7 +4,6 @@ import DefaultProfile from "@/common/components/default-profile";
 import { auth } from "@/common/lib/auth";
 import authClient from "@/common/lib/auth-client";
 import { devLogger } from "@/common/utils/dev-logger";
-import { UploadButton } from "@/common/utils/uploadthing";
 import { updateProfileSchema } from "@/common/validations/auth.schema";
 import { useForm } from "@conform-to/react";
 import { parseWithZod } from "@conform-to/zod";
@@ -21,6 +20,7 @@ export default function ProfileForm({ session }: { session: SessionType }) {
   const [isEditing, setIsEditing] = useState(false);
   const [username, setUsername] = useState(session?.user?.name);
   const [profileImage, setProfileImage] = useState(session?.user?.image);
+  const [isAvatarUploading, setIsAvatarUploading] = useState(false);
 
   const router = useRouter();
 
@@ -105,7 +105,7 @@ export default function ProfileForm({ session }: { session: SessionType }) {
             value={profileImage!}
           />
         )}
-        {session?.user?.image ? (
+        {profileImage ? (
           <Image
             src={profileImage!}
             alt="Profile"
@@ -120,26 +120,35 @@ export default function ProfileForm({ session }: { session: SessionType }) {
           />
         )}
         {isEditing && (
-          <UploadButton
-            endpoint="profileUploader"
-            onClientUploadComplete={(res) => {
-              devLogger.log("Files: ", res);
-              toast.success("Profile picture updated!");
-              setProfileImage(res[0].ufsUrl);
-            }}
-            onUploadError={(error: Error) => {
-              devLogger.error("Upload Error: ", error);
-              toast.error(error.message || "Error uploading profile picture");
-            }}
-            appearance={{
-              button:
-                "bg-accent! ut-button:ut-readying:bg-accent/50! hover:bg-accent-hover! transition! duration-200! disabled:opacity-50! disabled:cursor-not-allowed!",
-              allowedContent:
-                "text-muted-text/40! font-semibold!",
-              container:
-                "mt-3"
-            }}
-          />
+          <label className="button-accent mt-3 cursor-pointer">
+            {isAvatarUploading ? "Uploading..." : "Choose image (max 4MB)"}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              disabled={isAvatarUploading}
+              onChange={async (e) => {
+                const picked = e.target.files?.[0];
+                e.target.value = "";
+                if (!picked) return;
+                setIsAvatarUploading(true);
+                try {
+                  const body = new FormData();
+                  body.append("file", picked);
+                  const res = await fetch("/api/avatar", { method: "POST", body });
+                  const data = await res.json().catch(() => null);
+                  if (!res.ok) throw new Error(data?.error || "Error uploading profile picture");
+                  setProfileImage(data.url);
+                  toast.success("Picture uploaded, click Save Changes to keep it.");
+                } catch (error) {
+                  devLogger.error("Upload Error: ", error);
+                  toast.error(error instanceof Error ? error.message : "Error uploading profile picture");
+                } finally {
+                  setIsAvatarUploading(false);
+                }
+              }}
+            />
+          </label>
         )}
       </div>
 

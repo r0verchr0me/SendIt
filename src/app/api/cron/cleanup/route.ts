@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { devLogger } from "@/common/utils/dev-logger";
-import { UTApi } from 'uploadthing/server';
+import { promises as fsp } from 'fs';
+import path from 'path';
+import { deleteStoredFile, FILES_DIR, INCOMING_DIR, isValidKey } from '@/common/lib/storage';
 import {
   file_download_tracking,
   FileExpirationType,
@@ -8,18 +10,56 @@ import {
   file,
 } from '@/drizzle/schema';
 import db from '@/common/lib/db';
-import { inArray, sql, eq } from 'drizzle-orm';
+import { inArray, sql, eq, lt } from 'drizzle-orm';
+import { file_access_token, otp_password } from '@/drizzle/schema';
 
-const utapi = new UTApi();
 const BATCH_SIZE = 500;
 
+
+
+const DAY = 24 * 60 * 60 * 1000;
+
+// Removes abandoned uploads, files no longer referenced by the database
+// (e.g. deleted accounts), and expired access tokens / OTPs.
+async function sweepStorage() {
+  const result = { abandonedUploadsDeleted: 0, orphanFilesDeleted: 0 };
+  const now = Date.now();
+
+  for (const name of await fsp.readdir(INCOMING_DIR).catch(() => [] as string[])) {
+    const p = path.join(INCOMING_DIR, name);
+    const st = await fsp.stat(p).catch(() => null);
+    if (st && now - st.mtimeMs > DAY) {
+      await fsp.rm(p, { force: true });
+      result.abandonedUploadsDeleted++;
+    }
+  }
+
+  const onDisk = (await fsp.readdir(FILES_DIR).catch(() => [] as string[])).filter(isValidKey);
+  if (onDisk.length > 0) {
+    const known = new Set(
+      (await db.select({ key: file.uploadThingKey }).from(file)).map((r) => r.key)
+    );
+    for (const key of onDisk) {
+      if (known.has(key)) continue;
+      const st = await fsp.stat(path.join(FILES_DIR, key)).catch(() => null);
+      if (st && now - st.mtimeMs > 60 * 60 * 1000) {
+        await deleteStoredFile(key);
+        result.orphanFilesDeleted++;
+      }
+    }
+  }
+
+  await db.delete(file_access_token).where(lt(file_access_token.expires_at, new Date()));
+  await db.delete(otp_password).where(lt(otp_password.expires_at, new Date()));
+  return result;
+}
 
 
 export async function GET(request: NextRequest) {
   devLogger.info("Starting cron job for expired file cleanup...");
 
   const authHeader = request.headers.get('authorization');
-  if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     devLogger.warn("Unauthorized access attempt to cron job cleanup.");
     return new NextResponse('Unauthorized', { status: 401 });
   }
@@ -87,6 +127,9 @@ export async function GET(request: NextRequest) {
 
     const allExpiredFiles = [...timeExpiredFiles, ...downloadBasedExpired];
 
+    const sweep = await sweepStorage();
+    Object.assign(stats, sweep);
+
     if (allExpiredFiles.length === 0) {
       devLogger.info("No expired files found.");
       return new NextResponse(JSON.stringify({
@@ -110,17 +153,13 @@ export async function GET(request: NextRequest) {
     devLogger.info(`Found ${allExpiredFiles.length} expired files to cleanup`);
 
 
-    if (uploadThingKeys.length > 0) {
-      for (let i = 0; i < uploadThingKeys.length; i += BATCH_SIZE) {
-        const batch = uploadThingKeys.slice(i, i + BATCH_SIZE);
-        try {
-          await utapi.deleteFiles(batch);
-          stats.uploadthingFilesDeleted += batch.length;
-          devLogger.info(`Deleted ${batch.length} files from UploadThing`);
-        } catch (error) {
-          stats.errors++;
-          devLogger.error(`Error deleting UploadThing batch:`, error);
-        }
+    for (const key of uploadThingKeys) {
+      try {
+        await deleteStoredFile(key);
+        stats.uploadthingFilesDeleted++;
+      } catch (error) {
+        stats.errors++;
+        devLogger.error(`Error deleting stored file ${key}:`, error);
       }
     }
 

@@ -74,7 +74,7 @@ export default async function sendFileOtpAction(
 
     if (
       fileData.file_protection_type === "otp" &&
-      !(fileData.authorized_emails && fileData.authorized_emails.includes(email.trim()))
+      !(fileData.authorized_emails && fileData.authorized_emails.includes(email.trim().toLowerCase()))
     ) {
       return {
         status: "error",

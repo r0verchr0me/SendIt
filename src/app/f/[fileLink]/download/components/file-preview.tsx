@@ -17,35 +17,9 @@ export default function FilePreview({
   fileUrl
 }: FilePreviewProps) {
   const [fileType, setFileType] = useState<string>("other");
-  const [isDownloading, setIsDownloading] = useState(false);
-
-
   useEffect(() => {
     setFileType(getFileType(file.type, file.name));
   }, [file]);
-
-
-  const handleDownload = async () => {
-    try {
-      // TODO: Check for file expiry genrate file access token
-      setIsDownloading(true);
-      const response = await fetch(fileUrl);
-      const blob = await response.blob();
-
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.name;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error('Download failed:', error);
-    } finally {
-      setIsDownloading(false);
-    }
-  };
 
 
   return (
@@ -63,15 +37,15 @@ export default function FilePreview({
           </p>
         </div>
 
-        <button
-          onClick={handleDownload}
-          disabled={isDownloading}
-          className="size-6 rounded flex items-center justify-center transition-colors flex-shrink-0 hover:bg-muted-text/20 disabled:cursor-not-allowed disabled:opacity-50"
+        <a
+          href={fileUrl}
+          download={file.name}
+          className="size-6 rounded flex items-center justify-center transition-colors flex-shrink-0 hover:bg-muted-text/20"
           title={`Download ${file.name}`}
         >
           <Icons.Download className="size-4" />
           <span className="sr-only">Download file</span>
-        </button>
+        </a>
       </div>
     </>
   );
