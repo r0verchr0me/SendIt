@@ -9,7 +9,6 @@ import { isFileLinkExpired } from "@/common/utils/is-filelink-expired";
 import uploadFileConfig from "@/common/config/upload-file-config";
 import PasswordProtection from "./components/password-protection";
 import checkAuth from "@/common/utils/check-auth";
-import toast from "react-hot-toast";
 
 
 async function getFileLink(fileLink: string) {
@@ -60,7 +59,6 @@ export default async function SharedPage({ params }: Readonly<{
     const session = await checkAuth();
 
     if (!session) {
-      toast.error("Authentication Required: This file is protected by email authorization. Please sign in with an authorized email to access it.");
       redirect(`/login`);
     }
 

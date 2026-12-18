@@ -3,7 +3,6 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import db from "@/common/lib/db";
 import { sendEmail } from "./send-email";
 import EmailVerify from "@/common/emails/email-verify";
-import toast from "react-hot-toast";
 import { nextCookies } from "better-auth/next-js";
 import { openAPI } from "better-auth/plugins"
 import ResetPassword from "../emails/reset-password";
@@ -68,7 +67,7 @@ export const auth = betterAuth({
       });
 
       if (!response.success) {
-        toast.error(response.message || "Failed to send verification email");
+        console.error("Verification email not sent:", response.error);
       }
     },
     expiresIn: 3600 // 1 hour

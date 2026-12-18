@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createWriteStream } from "fs";
 import { Readable, Transform } from "stream";
 import { pipeline } from "stream/promises";
+import { truncate } from "fs/promises";
 import checkAuth from "@/common/utils/check-auth";
 import { currentSize, isValidKey, MAX_CHUNK_BYTES, partPath, readMeta } from "@/common/lib/storage";
 
@@ -30,12 +31,24 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (!request.body) return NextResponse.json({ error: "Empty chunk." }, { status: 400 });
 
   const limit = Math.min(MAX_CHUNK_BYTES, meta.size - have);
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > limit) {
+    return NextResponse.json({ error: "Chunk too large." }, { status: 413 });
+  }
+
+  // Bytes beyond the limit are drained and discarded rather than aborting the
+  // stream (aborting a request body mid-way trips an uncaught error in Next).
   let received = 0;
+  let tooLarge = false;
   const guard = new Transform({
     transform(chunk, _enc, cb) {
+      if (tooLarge) return cb();
+      if (received + chunk.length > limit) {
+        tooLarge = true;
+        return cb();
+      }
       received += chunk.length;
-      if (received > limit) cb(new Error("CHUNK_TOO_LARGE"));
-      else cb(null, chunk);
+      cb(null, chunk);
     },
   });
 
@@ -45,12 +58,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       guard,
       createWriteStream(partPath(key), { flags: "a" }),
     );
-  } catch (error) {
-    // Roll the file back to the last good offset so the client can retry this chunk.
-    const { truncate } = await import("fs/promises");
+  } catch {
+    tooLarge = false;
     await truncate(partPath(key), have).catch(() => {});
-    const tooLarge = error instanceof Error && error.message === "CHUNK_TOO_LARGE";
-    return NextResponse.json({ error: tooLarge ? "Chunk too large." : "Upload failed." }, { status: tooLarge ? 413 : 500 });
+    return NextResponse.json({ error: "Upload failed." }, { status: 500 });
+  }
+
+  if (tooLarge) {
+    // Roll the file back to the last good offset so the client can retry.
+    await truncate(partPath(key), have).catch(() => {});
+    return NextResponse.json({ error: "Chunk too large." }, { status: 413 });
   }
 
   return NextResponse.json({ received: have + received, size: meta.size });
