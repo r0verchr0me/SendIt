@@ -1,0 +1,87 @@
+# SendIt (version auto-hébergée) — stack Portainer
+# Code : https://github.com/r0verchr0me/SendIt (branche selfhost, fork MIT)
+# Fichiers sur disque : /srv/docker/sendit/data — base : /srv/docker/sendit/postgres
+#
+# Variables à définir dans Portainer (Environment variables) :
+#   POSTGRES_PASSWORD, BETTER_AUTH_SECRET, CRON_SECRET, RESEND_API_KEY
+# Optionnelles : SENDIT_DOMAIN, SENDIT_REF, EMAIL_FROM, UPLOAD_REQUIRES_LOGIN
+
+services:
+  app:
+    # Construit l'image depuis le tag Git si elle n'existe pas encore sur le serveur.
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SITE_URL: https://${SENDIT_DOMAIN:-sendit.babacamper.cloud}
+        NEXT_PUBLIC_MAX_FILE_SIZE_MB: "128"
+    image: sendit:${SENDIT_REF:-selfhost-1}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://sendit:${POSTGRES_PASSWORD}@db:5432/sendit
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: https://${SENDIT_DOMAIN:-sendit.babacamper.cloud}
+      NEXT_PUBLIC_SITE_URL: https://${SENDIT_DOMAIN:-sendit.babacamper.cloud}
+      NEXT_PUBLIC_EMAIL_VERIFICATION_REDIRECT: https://${SENDIT_DOMAIN:-sendit.babacamper.cloud}/upload
+      NEXT_PUBLIC_PASSWORD_RESET_REDIRECT: https://${SENDIT_DOMAIN:-sendit.babacamper.cloud}/login
+      NEXT_PUBLIC_MAX_FILE_SIZE_MB: "128"
+      RESEND_API_KEY: ${RESEND_API_KEY}
+      EMAIL_FROM: ${EMAIL_FROM:-SendIt <sendit@sign.babacamper.cloud>}
+      CRON_SECRET: ${CRON_SECRET}
+      UPLOAD_REQUIRES_LOGIN: ${UPLOAD_REQUIRES_LOGIN:-true}
+      STORAGE_DIR: /app/data
+    volumes:
+      - /srv/docker/sendit/data:/app/data
+    networks:
+      - internal
+      - traefik-proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-proxy
+      - traefik.http.routers.sendit.rule=Host(`${SENDIT_DOMAIN:-sendit.babacamper.cloud}`)
+      - traefik.http.routers.sendit.entrypoints=websecure
+      - traefik.http.routers.sendit.tls=true
+      - traefik.http.services.sendit.loadbalancer.server.port=3000
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sendit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: sendit
+    volumes:
+      - /srv/docker/sendit/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sendit -d sendit"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  # Toutes les heures : supprime les liens expirés, leurs fichiers,
+  # les envois abandonnés et les fichiers orphelins.
+  cron:
+    image: busybox:1.37
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    command: >
+      sh -c 'sleep 300;
+      while true; do
+        wget -q -O - --header "Authorization: Bearer $$CRON_SECRET" http://app:3000/api/cron/cleanup || echo "cleanup failed";
+        echo;
+        sleep 3600;
+      done'
+    networks:
+      - internal
+
+networks:
+  internal:
+  traefik-proxy:
+    external: true
