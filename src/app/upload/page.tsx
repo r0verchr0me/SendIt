@@ -1,6 +1,7 @@
 import Link from "next/link";
 import FileUploader from "./components/file-uploader";
 import checkAuth from "@/common/utils/check-auth";
+import { signupLinksVisible } from "@/common/utils/signup-policy";
 import { uploadRequiresLogin } from "@/common/utils/upload-policy";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export default async function UploadPage() {
             <p className="text-muted-text font-semibold">Sign in to upload and share files.</p>
             <div className="flex gap-4">
               <Link href="/login" className="button">Login</Link>
-              <Link href="/sign-up" className="button-accent">Sign Up</Link>
+              {signupLinksVisible && <Link href="/sign-up" className="button-accent">Sign Up</Link>}
             </div>
           </div>
         ) : (

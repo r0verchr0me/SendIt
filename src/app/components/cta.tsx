@@ -1,3 +1,4 @@
+import { signupLinksVisible } from "@/common/utils/signup-policy";
 import Link from "next/link";
 
 export default function CTA() {
@@ -18,9 +19,9 @@ export default function CTA() {
               Upload & Share Now
             </Link>
 
-            <Link href={'/sign-up'} className="button py-2 sm:py-3 px-4 sm:px-6 rounded-md font-medium hover:opacity-90 transition-opacity text-sm sm:text-base">
+            {signupLinksVisible && (<Link href={'/sign-up'} className="button py-2 sm:py-3 px-4 sm:px-6 rounded-md font-medium hover:opacity-90 transition-opacity text-sm sm:text-base">
               Sign Up for More
-            </Link>
+            </Link>)}
           </div>
         </section>
       </div>

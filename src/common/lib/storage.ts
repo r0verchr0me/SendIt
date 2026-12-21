@@ -95,7 +95,8 @@ const MIME: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp",
   avif: "image/avif", bmp: "image/bmp",
   mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", m4v: "video/mp4", ogv: "video/ogg",
-  mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg",
+  mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", m4a: "audio/mp4",
+  aac: "audio/aac", flac: "audio/flac", opus: "audio/ogg",
   pdf: "application/pdf", zip: "application/zip", txt: "text/plain",
 };
 
@@ -104,9 +105,9 @@ export function mimeFor(name: string) {
   return MIME[ext] ?? "application/octet-stream";
 }
 
-/** Only these types may be shown inline (thumbnails). Never SVG/HTML. */
+/** Only these types may be shown inline (preview). Never SVG/HTML. */
 export function isInlineSafe(mime: string) {
-  return /^(image\/(png|jpeg|gif|webp|avif|bmp)|video\/(mp4|webm|quicktime|ogg))$/.test(mime);
+  return /^(image\/(png|jpeg|gif|webp|avif|bmp)|video\/(mp4|webm|quicktime|ogg)|audio\/(mpeg|wav|ogg|mp4|aac|flac)|application\/pdf)$/.test(mime);
 }
 
 export function contentDisposition(type: "inline" | "attachment", name: string) {

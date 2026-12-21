@@ -1,4 +1,5 @@
 "use client";
+import { signupLinksVisible } from "@/common/utils/signup-policy";
 import loginAction from '@/app/actions/auth/login.action';
 import Icons from '@/common/icons/icons';
 import authClient from '@/common/lib/auth-client';
@@ -172,7 +173,7 @@ export default function LoginForm() {
           </button>
 
           <div className="w-full text-center">
-            <p className="text-sm">Don&apos;t have an account? <Link href={'/sign-up'} className="hover:underline">Create account</Link></p>
+            {signupLinksVisible && <p className="text-sm">Don&apos;t have an account? <Link href={'/sign-up'} className="hover:underline">Create account</Link></p>}
           </div>
         </Form>
       </div>

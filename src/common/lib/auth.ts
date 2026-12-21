@@ -7,6 +7,8 @@ import { nextCookies } from "better-auth/next-js";
 import { openAPI } from "better-auth/plugins"
 import ResetPassword from "../emails/reset-password";
 import normalizeUsername from "../utils/normalize-username";
+import { APIError } from "better-auth/api";
+import { signupAllowed } from "../utils/signup-policy";
 
 
 export const auth = betterAuth({
@@ -36,6 +38,9 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
+          if (!signupAllowed()) {
+            throw new APIError("FORBIDDEN", { message: "Registrations are closed." });
+          }
           let name = user.name;
           if (name) {
             name = normalizeUsername(name);

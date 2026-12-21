@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Icons from "@/common/icons/icons";
 import { getFileIcon } from "@/common/utils/file-utils";
+import { previewKind } from "@/common/utils/preview";
 
 interface RenderFileProps {
   file: {
@@ -13,7 +14,10 @@ interface RenderFileProps {
 
 
 export default function RenderFileThumbnail({ file, fileType, fileUrl }: RenderFileProps) {
-  if (fileType === "image") {
+  // Only load a thumbnail when the server serves this type inline (otherwise it would count as a download).
+  const inlineKind = previewKind(file.name);
+
+  if (fileType === "image" && inlineKind === "image") {
     return (
       <div className="w-8 h-8 rounded overflow-hidden flex-shrink-0 border border-border">
         <Image
@@ -27,7 +31,7 @@ export default function RenderFileThumbnail({ file, fileType, fileUrl }: RenderF
     );
   }
 
-  if (fileType === "video") {
+  if (fileType === "video" && inlineKind === "video") {
     return (
       <div className="w-8 h-8 rounded overflow-hidden flex-shrink-0 border border-border relative">
         <video

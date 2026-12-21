@@ -34,9 +34,6 @@ const FileAccessOtp = ({ email = 'example@gmail.com', otp = 'adfaA123' }: FileOt
             <Text style={styles.subtext}>
               This OTP is valid for a limited time and can only be used once.
             </Text>
-            <Text style={styles.footer}>
-              Built with 💌 by <a href="https://aayushmaan-soni.vercel.app" style={styles.link}>Aayushmaan Soni</a>
-            </Text>
           </Section>
         </Container>
       </Body>

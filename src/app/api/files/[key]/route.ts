@@ -11,8 +11,27 @@ import { canAccessShare, clientIp, recordDownload } from "@/common/utils/share-a
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** Parses a single "bytes=a-b" range. Returns null when absent/unsupported, "invalid" when unsatisfiable. */
+function parseRange(header: string | null, size: number): { start: number; end: number } | null | "invalid" {
+  if (!header) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m || (m[1] === "" && m[2] === "")) return null;
+  let start: number, end: number;
+  if (m[1] === "") {
+    const suffix = Number(m[2]);
+    if (suffix === 0) return "invalid";
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
+  }
+  if (start >= size || start > end) return "invalid";
+  return { start, end };
+}
+
 // Serves one shared file after checking expiry and protection.
-// ?inline=1 is for thumbnails (images/videos only) and does not count as a download.
+// ?inline=1 is the in-browser preview (images, videos, audio, PDF only) and does not count as a download.
 export async function GET(request: NextRequest, { params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
   if (!isValidKey(key)) return new NextResponse("Not found", { status: 404 });
@@ -32,19 +51,37 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const mime = mimeFor(record.name);
   const inline = request.nextUrl.searchParams.get("inline") === "1" && isInlineSafe(mime);
 
+  const headers: Record<string, string> = {
+    "Content-Type": inline ? mime : "application/octet-stream",
+    "Content-Disposition": contentDisposition(inline ? "inline" : "attachment", record.name),
+    "X-Content-Type-Options": "nosniff",
+    // Browsers refuse to render PDFs in a sandboxed document, so PDFs only get frame-ancestors.
+    "Content-Security-Policy": inline && mime === "application/pdf"
+      ? "frame-ancestors 'self'"
+      : "default-src 'none'; sandbox; frame-ancestors 'self'",
+    "Cache-Control": "private, no-store",
+  };
+
   if (!inline) {
     await recordDownload(record.file_share_link_id, clientIp(request.headers), request.headers.get("user-agent") || "N/A");
+    headers["Content-Length"] = String(size);
+    const stream = Readable.toWeb(createReadStream(filePath(key))) as ReadableStream;
+    return new NextResponse(stream, { headers });
   }
 
+  // Preview: support byte ranges so videos can seek (Safari requires it).
+  headers["Accept-Ranges"] = "bytes";
+  const range = parseRange(request.headers.get("range"), size);
+  if (range === "invalid") {
+    return new NextResponse(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${size}` } });
+  }
+  if (range) {
+    headers["Content-Range"] = `bytes ${range.start}-${range.end}/${size}`;
+    headers["Content-Length"] = String(range.end - range.start + 1);
+    const stream = Readable.toWeb(createReadStream(filePath(key), { start: range.start, end: range.end })) as ReadableStream;
+    return new NextResponse(stream, { status: 206, headers });
+  }
+  headers["Content-Length"] = String(size);
   const stream = Readable.toWeb(createReadStream(filePath(key))) as ReadableStream;
-  return new NextResponse(stream, {
-    headers: {
-      "Content-Type": inline ? mime : "application/octet-stream",
-      "Content-Length": String(size),
-      "Content-Disposition": contentDisposition(inline ? "inline" : "attachment", record.name),
-      "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; sandbox",
-      "Cache-Control": "private, no-store",
-    },
-  });
+  return new NextResponse(stream, { headers });
 }

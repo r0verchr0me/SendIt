@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Spline_Sans_Mono } from "next/font/google";
 import { ThemeProvider } from "@/common/providers/theme-provider";
 import cn from "@/common/utils/cn";
-import Footer from "@/common/components/footer";
 import Header from "@/common/components/header";
 import { Toaster } from "react-hot-toast";
 import "./globals.css";
@@ -109,7 +108,6 @@ export default function RootLayout({
               <Header />
               {children}
             </main>
-            <Footer />
           </div>
         </ThemeProvider>
       </body>

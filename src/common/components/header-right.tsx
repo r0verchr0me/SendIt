@@ -1,4 +1,5 @@
 "use client";
+import { signupLinksVisible } from "@/common/utils/signup-policy";
 import Link from "next/link";
 import ThemeToggle from "./theme-toggle";
 import cn from "../utils/cn";
@@ -108,7 +109,7 @@ export default function HeaderRight({ session }: { session: SessionType }) {
       ) : (
         <>
           <Link href="/login" className={cn("button")}>Login</Link>
-          <Link href="/sign-up" className={cn("button-accent")}>Sign Up</Link>
+          {signupLinksVisible && <Link href="/sign-up" className={cn("button-accent")}>Sign Up</Link>}
         </>
       )}
     </div>

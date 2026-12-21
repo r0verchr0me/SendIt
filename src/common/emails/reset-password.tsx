@@ -30,9 +30,6 @@ const ResetPassword = ({ email = 'user@example.com', resetUrl = '' }) => {
               If the button doesn&apos;t work, copy and paste this URL into your browser:
             </Text>
             <Text style={styles.link}>{resetUrl}</Text>
-            <Text style={styles.footer}>
-              Built with 💌 by <a href="https://aayushmaan-soni.vercel.app" style={styles.link}>Aayushmaan Soni</a>
-            </Text>
           </Section>
         </Container>
       </Body>
