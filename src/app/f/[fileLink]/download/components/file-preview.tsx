@@ -4,7 +4,7 @@ import Icons from "@/common/icons/icons";
 import { formatFileSize, getFileType } from "@/common/utils/file-utils";
 import { useCallback, useEffect, useState } from "react";
 import RenderFileThumbnail from "./render-file-thumbnail";
-import FileViewer from "./file-viewer";
+import FileViewer from "@/common/components/file-viewer";
 import { previewKind } from "@/common/utils/preview";
 
 

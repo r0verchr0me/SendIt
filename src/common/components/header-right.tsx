@@ -21,6 +21,10 @@ export default function HeaderRight({ session }: { session: SessionType }) {
 
   const profileMenu = [
     {
+      label: "My Files",
+      link: '/my-files',
+    },
+    {
       label: "Profile",
       link: '/profile',
     }
@@ -57,6 +61,9 @@ export default function HeaderRight({ session }: { session: SessionType }) {
   return (
     <div className="flex items-center gap-4">
       <ThemeToggle />
+      {currentSession && (
+        <Link href="/my-files" className={cn("button", "hidden sm:inline-block")}>My Files</Link>
+      )}
       {currentSession ? (
         <div className="relative" ref={menuRef}>
           <button

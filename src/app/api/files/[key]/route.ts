@@ -7,6 +7,7 @@ import { file } from "@/drizzle/schema";
 import { contentDisposition, currentSize, filePath, isInlineSafe, isValidKey, mimeFor } from "@/common/lib/storage";
 import { isFileLinkExpired } from "@/common/utils/is-filelink-expired";
 import { canAccessShare, clientIp, recordDownload } from "@/common/utils/share-access";
+import checkAuth from "@/common/utils/check-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ function parseRange(header: string | null, size: number): { start: number; end: 
 }
 
 // Serves one shared file after checking expiry and protection.
+// The owner bypasses both checks (see below).
 // ?inline=1 is the in-browser preview (images, videos, audio, PDF only) and does not count as a download.
 export async function GET(request: NextRequest, { params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
@@ -39,11 +41,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const record = await db.query.file.findFirst({ where: eq(file.uploadThingKey, key) });
   if (!record) return new NextResponse("Not found", { status: 404 });
 
-  const expired = await isFileLinkExpired(record.file_link).catch(() => true);
-  if (expired) return new NextResponse("This link has expired.", { status: 410 });
+  // The uploader can always open their own files (also after the link expired,
+  // until the retention purge) and their downloads are not counted.
+  const session = record.user_id ? await checkAuth().catch(() => null) : null;
+  const isOwner = !!session && session.user.id === record.user_id;
 
-  const allowed = await canAccessShare(record.file_share_link_id, record.file_protection_type, record.authorized_emails);
-  if (!allowed) return new NextResponse("Forbidden", { status: 403 });
+  if (!isOwner) {
+    const expired = await isFileLinkExpired(record.file_link).catch(() => true);
+    if (expired) return new NextResponse("This link has expired.", { status: 410 });
+
+    const allowed = await canAccessShare(record.file_share_link_id, record.file_protection_type, record.authorized_emails);
+    if (!allowed) return new NextResponse("Forbidden", { status: 403 });
+  }
 
   const size = await currentSize(filePath(key));
   if (size === null) return new NextResponse("File missing", { status: 404 });
@@ -63,7 +72,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   };
 
   if (!inline) {
-    await recordDownload(record.file_share_link_id, clientIp(request.headers), request.headers.get("user-agent") || "N/A");
+    if (!isOwner) await recordDownload(record.file_share_link_id, clientIp(request.headers), request.headers.get("user-agent") || "N/A");
     headers["Content-Length"] = String(size);
     const stream = Readable.toWeb(createReadStream(filePath(key))) as ReadableStream;
     return new NextResponse(stream, { headers });

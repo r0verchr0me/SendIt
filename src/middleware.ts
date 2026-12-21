@@ -12,6 +12,7 @@ const UNAUTHENTICATED_ONLY_ROUTES = new Set([
 
 const PROTECTED_ROUTES = new Set([
   "/profile",
+  "/my-files",
 ]);
 
 
@@ -42,6 +43,7 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/profile",
+    "/my-files",
     "/login",
     "/sign-up",
     "/forgot-password",

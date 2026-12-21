@@ -5,7 +5,8 @@
 # Variables à définir dans Portainer (Environment variables) :
 #   POSTGRES_PASSWORD, BETTER_AUTH_SECRET, CRON_SECRET, RESEND_API_KEY
 # Optionnelles : SENDIT_DOMAIN, SENDIT_REF, EMAIL_FROM, UPLOAD_REQUIRES_LOGIN,
-#   ALLOW_SIGNUP (défaut false : inscriptions fermées ; true pour les rouvrir)
+#   ALLOW_SIGNUP (défaut false : inscriptions fermées ; true pour les rouvrir),
+#   EXPIRED_RETENTION_DAYS (défaut 30 : jours de conservation d'un lien expiré avant purge)
 
 services:
   app:
@@ -16,7 +17,7 @@ services:
         NEXT_PUBLIC_SITE_URL: https://${SENDIT_DOMAIN:-sendit.babacamper.cloud}
         NEXT_PUBLIC_MAX_FILE_SIZE_MB: "128"
         NEXT_PUBLIC_ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
-    image: sendit:${SENDIT_REF:-selfhost-2}
+    image: sendit:${SENDIT_REF:-selfhost-3}
     restart: unless-stopped
     depends_on:
       db:
@@ -34,6 +35,7 @@ services:
       CRON_SECRET: ${CRON_SECRET}
       UPLOAD_REQUIRES_LOGIN: ${UPLOAD_REQUIRES_LOGIN:-true}
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
+      EXPIRED_RETENTION_DAYS: ${EXPIRED_RETENTION_DAYS:-30}
       STORAGE_DIR: /app/data
     volumes:
       - /srv/docker/sendit/data:/app/data

@@ -124,6 +124,9 @@ export const file = pgTable("file", {
 export const file_share_link = pgTable("file_share_link", {
   id: uuid('id').primaryKey().defaultRandom(),
   file_share_link: text('file_share_link').notNull().unique(),
+  // Set by the cleanup cron when the link first expires; the files are purged
+  // EXPIRED_RETENTION_DAYS later (until then the owner still sees them).
+  expired_at: timestamp('expired_at'),
 
   created_at: timestamp('created_at').notNull(),
   updated_at: timestamp('updated_at').notNull(),

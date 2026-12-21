@@ -1,0 +1,1 @@
+ALTER TABLE "file_share_link" ADD COLUMN "expired_at" timestamp;
